@@ -1,0 +1,612 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Anime Chat</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html, body {
+      height: 100%;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC",
+        "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+      color: #2b2d42;
+      overflow: hidden;
+      /* 如果你想换成自己的动漫 GIF 动图，取消下面两行注释并隐藏 #anime-bg 即可：
+      background: url("./anime-bg.gif") center / cover no-repeat fixed;
+      */
+    }
+
+    /* 动漫风格动态背景画布 */
+    #anime-bg {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 0;
+      display: block;
+    }
+
+    /* 页面居中容器 */
+    .app-wrapper {
+      position: relative;
+      z-index: 1;
+      height: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+    }
+
+    /* 聊天主窗口（简洁半透明玻璃质感） */
+    .chat-card {
+      width: 100%;
+      max-width: 760px;
+      height: 88vh;
+      max-height: 820px;
+      display: flex;
+      flex-direction: column;
+      background: rgba(255, 255, 255, 0.78);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border: 1.5px solid rgba(255, 255, 255, 0.7);
+      border-radius: 20px;
+      box-shadow: 0 18px 45px rgba(31, 30, 74, 0.25);
+      overflow: hidden;
+    }
+
+    /* 顶部栏 */
+    .chat-header {
+      padding: 16px 22px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      border-bottom: 1px solid rgba(123, 140, 255, 0.18);
+      background: rgba(255, 255, 255, 0.55);
+    }
+
+    .status-dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      background: #ff7eb3;
+      box-shadow: 0 0 8px #ff7eb3;
+      animation: pulse 2s ease-in-out infinite;
+    }
+
+    @keyframes pulse {
+      0%, 100% { transform: scale(1); opacity: 0.9; }
+      50% { transform: scale(1.25); opacity: 0.5; }
+    }
+
+    .chat-title {
+      font-size: 16px;
+      font-weight: 600;
+      color: #2b2d42;
+      letter-spacing: 0.5px;
+    }
+
+    /* 聊天记录容器 */
+    .chat-messages {
+      flex: 1;
+      padding: 20px 22px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      scroll-behavior: smooth;
+    }
+
+    .chat-messages::-webkit-scrollbar {
+      width: 6px;
+    }
+    .chat-messages::-webkit-scrollbar-thumb {
+      background: rgba(123, 140, 255, 0.35);
+      border-radius: 999px;
+    }
+
+    /* 消息行 */
+    .message-row {
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+      animation: fadeSlideIn 0.22s ease-out;
+    }
+
+    .message-row.user {
+      flex-direction: row-reverse;
+    }
+
+    @keyframes fadeSlideIn {
+      from { opacity: 0; transform: translateY(6px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    /* 简洁动漫徽章头像 */
+    .avatar {
+      width: 34px;
+      height: 34px;
+      border-radius: 50%;
+      flex-shrink: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 13px;
+      font-weight: 700;
+      color: #fff;
+      user-select: none;
+    }
+
+    .message-row.user .avatar {
+      background: linear-gradient(135deg, #6c7bff, #9f7aea);
+    }
+
+    .message-row.ai .avatar {
+      background: linear-gradient(135deg, #ff7eb3, #ff9a8b);
+    }
+
+    /* 消息气泡 */
+    .bubble {
+      max-width: 76%;
+      padding: 11px 15px;
+      border-radius: 16px;
+      font-size: 15px;
+      line-height: 1.6;
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+
+    .message-row.user .bubble {
+      background: linear-gradient(135deg, #6c7bff, #8675ff);
+      color: #ffffff;
+      border-top-right-radius: 4px;
+      box-shadow: 0 4px 12px rgba(108, 123, 255, 0.25);
+    }
+
+    .message-row.ai .bubble {
+      background: rgba(255, 255, 255, 0.92);
+      color: #2b2d42;
+      border: 1px solid rgba(123, 140, 255, 0.16);
+      border-top-left-radius: 4px;
+      box-shadow: 0 4px 12px rgba(31, 30, 74, 0.06);
+    }
+
+    /* 底部输入区 */
+    .chat-input-area {
+      padding: 14px 18px;
+      display: flex;
+      align-items: flex-end;
+      gap: 10px;
+      border-top: 1px solid rgba(123, 140, 255, 0.18);
+      background: rgba(255, 255, 255, 0.65);
+    }
+
+    #message-input {
+      flex: 1;
+      resize: none;
+      border: 1.5px solid rgba(123, 140, 255, 0.28);
+      border-radius: 14px;
+      padding: 10px 14px;
+      font-size: 15px;
+      font-family: inherit;
+      line-height: 1.45;
+      max-height: 120px;
+      background: rgba(255, 255, 255, 0.9);
+      color: #2b2d42;
+      outline: none;
+      transition: border-color 0.2s, box-shadow 0.2s;
+    }
+
+    #message-input:focus {
+      border-color: #7b8cff;
+      box-shadow: 0 0 0 3px rgba(123, 140, 255, 0.18);
+    }
+
+    #send-btn {
+      height: 44px;
+      padding: 0 20px;
+      border: none;
+      border-radius: 14px;
+      background: linear-gradient(135deg, #6c7bff, #ff7eb3);
+      color: #ffffff;
+      font-size: 15px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: transform 0.15s, opacity 0.2s, box-shadow 0.2s;
+      box-shadow: 0 4px 14px rgba(108, 123, 255, 0.3);
+      flex-shrink: 0;
+    }
+
+    #send-btn:hover {
+      transform: translateY(-1px);
+      box-shadow: 0 6px 16px rgba(108, 123, 255, 0.4);
+    }
+
+    #send-btn:active {
+      transform: translateY(0);
+    }
+
+    #send-btn:disabled {
+      opacity: 0.55;
+      cursor: not-allowed;
+      transform: none;
+    }
+  </style>
+</head>
+<body>
+  <!-- 动漫风动态画面（黄昏星空 + 飘动云层 + 樱花花瓣 + 流星） -->
+  <canvas id="anime-bg"></canvas>
+
+  <div class="app-wrapper">
+    <main class="chat-card">
+      <header class="chat-header">
+        <span class="status-dot"></span>
+        <span class="chat-title">AI 聊天室</span>
+      </header>
+
+      <!-- 聊天记录容器 -->
+      <section id="chat-messages" class="chat-messages" aria-live="polite"></section>
+
+      <!-- 输入框与发送按钮 -->
+      <footer class="chat-input-area">
+        <textarea
+          id="message-input"
+          rows="1"
+          placeholder="输入消息，按 Enter 发送（Shift + Enter 换行）..."
+        ></textarea>
+        <button id="send-btn" type="button">发送</button>
+      </footer>
+    </main>
+  </div>
+
+  <script>
+    // =========================================================================
+    // 1. DOM 引用
+    // =========================================================================
+    const chatMessagesEl = document.getElementById("chat-messages");
+    const messageInputEl = document.getElementById("message-input");
+    const sendBtnEl = document.getElementById("send-btn");
+
+    // 滚动到聊天记录底部
+    function scrollToBottom() {
+      chatMessagesEl.scrollTop = chatMessagesEl.scrollHeight;
+    }
+
+    // =========================================================================
+    // 2. 聊天核心独立函数（便于后续直接对接 FastAPI /chat 与 /chat/stream）
+    // =========================================================================
+
+    /**
+     * 【独立函数 1】添加用户消息
+     * @param {string} text - 用户输入的文本内容
+     * @returns {HTMLElement} 新创建的用户消息气泡元素
+     */
+    function addUserMessage(text) {
+      const row = document.createElement("div");
+      row.className = "message-row user";
+
+      const avatar = document.createElement("div");
+      avatar.className = "avatar";
+      avatar.textContent = "我";
+
+      const bubble = document.createElement("div");
+      bubble.className = "bubble";
+      bubble.textContent = text;
+
+      row.appendChild(avatar);
+      row.appendChild(bubble);
+      chatMessagesEl.appendChild(row);
+
+      scrollToBottom();
+      return bubble;
+    }
+
+    /**
+     * 【独立函数 2】创建 AI 消息
+     * 先在界面上占好一条空的 AI 气泡，返回气泡 DOM 节点，
+     * 方便后续直接配合 appendAIText() 逐块流式追加内容。
+     * @param {string} [initialText=""] - 可选的初始占位文本
+     * @returns {HTMLElement} AI 消息气泡元素（传入 appendAIText 使用）
+     */
+    function createAIMessage(initialText = "") {
+      const row = document.createElement("div");
+      row.className = "message-row ai";
+
+      const avatar = document.createElement("div");
+      avatar.className = "avatar";
+      avatar.textContent = "AI";
+
+      const bubble = document.createElement("div");
+      bubble.className = "bubble";
+      bubble.textContent = initialText;
+
+      row.appendChild(avatar);
+      row.appendChild(bubble);
+      chatMessagesEl.appendChild(row);
+
+      scrollToBottom();
+      return bubble;
+    }
+
+    /**
+     * 【独立函数 3】追加 AI 文本
+     * - 对接 /chat（非流式）时：拿到完整回复后调用一次即可。
+     * - 对接 /chat/stream（流式）时：每收到一个 chunk 就调用一次。
+     * @param {HTMLElement} aiBubbleEl - createAIMessage() 返回的气泡节点
+     * @param {string} textChunk - 要追加的文本片段
+     */
+    function appendAIText(aiBubbleEl, textChunk) {
+      if (!aiBubbleEl || !textChunk) return;
+      aiBubbleEl.textContent += textChunk;
+      scrollToBottom();
+    }
+
+    /**
+     * 【独立函数 4】发送消息
+     * 负责读取输入框、渲染用户消息、创建 AI 消息并触发回复逻辑。
+     * 通过 FastAPI /chat 接口获取回复，并沿用当前会话。
+     */
+    async function sendMessage() {
+      const text = messageInputEl.value.trim();
+      if (!text || sendBtnEl.disabled) return;
+
+      // 清空输入框并重置高度
+      messageInputEl.value = "";
+      messageInputEl.style.height = "auto";
+
+      // 1) 添加用户消息
+      addUserMessage(text);
+
+      // 2) 创建一条空的 AI 消息气泡
+      const aiBubbleEl = createAIMessage();
+
+      sendBtnEl.disabled = true;
+
+      try {
+        const sessionId = sessionStorage.getItem("chat_session_id") || crypto.randomUUID();
+        sessionStorage.setItem("chat_session_id", sessionId);
+
+        const res = await fetch("/chat/stream", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ session_id: sessionId, message: text })
+        });
+        if (!res.ok) {
+          throw new Error(`请求失败（HTTP ${res.status}）`);
+        }
+        const reader = res.body.getReader();
+        const decoder = new TextDecoder("utf-8");
+        let buffer ="";
+        while(true){
+          const {value,done} =await reader.read();
+          buffer+=decoder.decode(value || new Uint8Array(),{ stream:true});
+          const events = buffer.split("\n\n");
+          buffer = events.pop();
+          for (const event of events){
+            for (const line of event.split("\n")){
+              if (!line.startsWith("data:")) continue;
+
+              const data =line.slice(6)
+              if (data=="[DONE]") continue;
+
+              const parsed =JSON.parse(data);
+              appendAIText(aiBubbleEl,parsed.text);
+            }
+          }
+          if (done) break;
+        }
+        const data = await res.json();
+        if (typeof data.answer !== "string") {
+          throw new Error("后端返回的回复格式不正确");
+        }
+        appendAIText(aiBubbleEl, data.answer);
+      } catch (error) {
+        appendAIText(aiBubbleEl, `发送失败：${error.message}`);
+      } finally {
+        sendBtnEl.disabled = false;
+        messageInputEl.focus();
+      }
+    }
+
+    // =========================================================================
+    // 3. 输入框与按钮事件绑定
+    // =========================================================================
+    sendBtnEl.addEventListener("click", sendMessage);
+
+    messageInputEl.addEventListener("keydown", (e) => {
+      // Enter 发送，Shift + Enter 换行
+      if (e.key === "Enter" && !e.shiftKey) {
+        e.preventDefault();
+        sendMessage();
+      }
+    });
+
+    // 输入框高度自适应
+    messageInputEl.addEventListener("input", () => {
+      messageInputEl.style.height = "auto";
+      messageInputEl.style.height = Math.min(messageInputEl.scrollHeight, 120) + "px";
+    });
+
+    // 初始欢迎消息
+    const welcomeBubble = createAIMessage();
+    appendAIText(welcomeBubble, "你好！发送一条消息开始聊天吧。");
+
+    // =========================================================================
+    // 4. 动漫风格动态背景动画（新海诚风黄昏天空 + 飘动云朵 + 樱花 + 流星）
+    // =========================================================================
+    (function initAnimeBackground() {
+      const canvas = document.getElementById("anime-bg");
+      const ctx = canvas.getContext("2d");
+      let width = 0;
+      let height = 0;
+
+      const stars = [];
+      const petals = [];
+      const clouds = [];
+      let shootingStar = null;
+
+      function resize() {
+        width = canvas.width = window.innerWidth;
+        height = canvas.height = window.innerHeight;
+      }
+
+      function createSceneObjects() {
+        stars.length = 0;
+        petals.length = 0;
+        clouds.length = 0;
+
+        for (let i = 0; i < 85; i++) {
+          stars.push({
+            x: Math.random() * width,
+            y: Math.random() * height * 0.58,
+            r: Math.random() * 1.6 + 0.5,
+            phase: Math.random() * Math.PI * 2,
+            speed: Math.random() * 0.025 + 0.01
+          });
+        }
+
+        for (let i = 0; i < 32; i++) {
+          petals.push({
+            x: Math.random() * width,
+            y: Math.random() * height,
+            size: Math.random() * 7 + 5,
+            speedX: -(Math.random() * 0.8 + 0.4),
+            speedY: Math.random() * 0.9 + 0.5,
+            angle: Math.random() * Math.PI * 2,
+            spin: (Math.random() - 0.5) * 0.04,
+            sway: Math.random() * Math.PI * 2
+          });
+        }
+
+        for (let i = 0; i < 6; i++) {
+          clouds.push({
+            x: Math.random() * width,
+            y: height * (0.45 + Math.random() * 0.35),
+            scale: Math.random() * 0.8 + 0.7,
+            speed: Math.random() * 0.25 + 0.12,
+            alpha: Math.random() * 0.22 + 0.14
+          });
+        }
+      }
+
+      function drawSky() {
+        const grad = ctx.createLinearGradient(0, 0, 0, height);
+        grad.addColorStop(0, "#191c4a");
+        grad.addColorStop(0.32, "#3c4396");
+        grad.addColorStop(0.62, "#9a6cb8");
+        grad.addColorStop(0.84, "#f4a5b9");
+        grad.addColorStop(1, "#ffe0b5");
+        ctx.fillStyle = grad;
+        ctx.fillRect(0, 0, width, height);
+      }
+
+      function drawStars() {
+        for (const s of stars) {
+          s.phase += s.speed;
+          const alpha = 0.35 + 0.65 * Math.abs(Math.sin(s.phase));
+          ctx.beginPath();
+          ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
+          ctx.fillStyle = `rgba(255, 255, 255, ${alpha.toFixed(2)})`;
+          ctx.fill();
+        }
+      }
+
+      function drawShootingStar() {
+        if (!shootingStar && Math.random() < 0.004) {
+          shootingStar = {
+            x: Math.random() * width * 0.8 + width * 0.2,
+            y: Math.random() * height * 0.3,
+            vx: -10,
+            vy: 4.5,
+            life: 1
+          };
+        }
+        if (!shootingStar) return;
+
+        const st = shootingStar;
+        const grad = ctx.createLinearGradient(st.x, st.y, st.x - st.vx * 8, st.y - st.vy * 8);
+        grad.addColorStop(0, `rgba(255, 255, 255, ${st.life})`);
+        grad.addColorStop(1, "rgba(255, 255, 255, 0)");
+
+        ctx.strokeStyle = grad;
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(st.x, st.y);
+        ctx.lineTo(st.x - st.vx * 8, st.y - st.vy * 8);
+        ctx.stroke();
+
+        st.x += st.vx;
+        st.y += st.vy;
+        st.life -= 0.028;
+        if (st.life <= 0) shootingStar = null;
+      }
+
+      function drawClouds() {
+        for (const c of clouds) {
+          c.x += c.speed;
+          if (c.x - 180 * c.scale > width) c.x = -180 * c.scale;
+
+          ctx.save();
+          ctx.translate(c.x, c.y);
+          ctx.scale(c.scale, c.scale);
+          ctx.fillStyle = `rgba(255, 238, 245, ${c.alpha})`;
+          ctx.beginPath();
+          ctx.arc(0, 0, 48, 0, Math.PI * 2);
+          ctx.arc(46, -12, 58, 0, Math.PI * 2);
+          ctx.arc(100, -4, 46, 0, Math.PI * 2);
+          ctx.arc(140, 10, 34, 0, Math.PI * 2);
+          ctx.arc(-44, 12, 34, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+        }
+      }
+
+      function drawPetals() {
+        for (const p of petals) {
+          p.sway += 0.025;
+          p.x += p.speedX + Math.sin(p.sway) * 0.45;
+          p.y += p.speedY;
+          p.angle += p.spin;
+
+          if (p.y > height + 20 || p.x < -20) {
+            p.x = Math.random() * (width + 120);
+            p.y = -15;
+          }
+
+          ctx.save();
+          ctx.translate(p.x, p.y);
+          ctx.rotate(p.angle);
+          ctx.fillStyle = "rgba(255, 206, 224, 0.85)";
+          ctx.beginPath();
+          ctx.ellipse(0, 0, p.size, p.size * 0.55, 0, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+        }
+      }
+
+      function render() {
+        drawSky();
+        drawStars();
+        drawShootingStar();
+        drawClouds();
+        drawPetals();
+        requestAnimationFrame(render);
+      }
+
+      resize();
+      createSceneObjects();
+      render();
+
+      window.addEventListener("resize", () => {
+        resize();
+        createSceneObjects();
+      });
+    })();
+  </script>
+</body>
+</html>

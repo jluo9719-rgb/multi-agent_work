@@ -10,9 +10,15 @@ import asyncio
 import json
 app =FastAPI()
 
+from fastapi.responses import FileResponse
+
 @app.get("/health")
 def health():
     return {"status":"ok"}
+ 
+@app.get("/")   #加了这一行显示网页。
+def index():
+    return FileResponse("frontend/index.html")   #静态文件路径 FileResponse("frontend/index.html") 使用的是相对于当前工作目录的路径。
 
 class ChatRequest(BaseModel):   #用户发进来的数据长什么模样
     session_id: str
@@ -25,7 +31,7 @@ class ChatResponse(BaseModel):  #我们返回出去的数据长什么模样
     answer : str
 
 @app.post("/echo",response_model =EchoResponse)    #response_model=EchoResponse → 告诉 FastAPI："返回的数据按这个模型序列化"
-def echo(req : ChatRequest) -> ChatResponse:
+def echo(req : ChatRequest) -> EchoResponse:
 #传输中：req:  '{"session_id": "user-a", "message": "你好"}'     ← 文本（JSON 字符串）
 #程序里：req:   ChatRequest(session_id="user-a", message="你好")  ← 对象（ChatRequest 实例）
 #req.model_dump()    # → {"session_id": "user-a", "message": "你好"}
