@@ -5,6 +5,7 @@ from agents.multi_agent_loop import retrieve,review,answer
 from memory.preference_store import load_preferences,format_preferences
 from config.settings import USER_ID
 from rag.retrieve import rerank_evidences
+from agents_langgraph.chain import review_with_langchain,answer_with_langchain
 
 #问题改写节点
 def rewrite_node(state:AgentState)->dict:   
@@ -40,7 +41,8 @@ def retrieve_node(state:AgentState)->dict:
 def review_node(state:AgentState) -> dict:
     question = state["full_question"]
     evidence = state["evidence"]
-    verdict = review(question,evidence)
+    #verdict = review(question,evidence)   使用多agent的review
+    verdict = review_with_langchain(question,evidence)  #使用langchain版本的verdict
     print(f"审核结果：{verdict}")
     return {"verdict":verdict}
 
@@ -70,32 +72,10 @@ def answer_node(state:AgentState)-> dict:
     question = state["full_question"]
     evidence = state["evidence"]
     history = state["history"]
-    result = answer(question,evidence,prefs_text,history)
+    # result = answer(question,evidence,prefs_text,history)   使用多agent的answer
+    result = answer_with_langchain(question,evidence,prefs_text,history)  #使用langchain版answer
     return {"answer":result}
 
-
-
-"""
-  ┌────────────────────────────┬──────────────────────────────┐
-  │            对象            │             作用              │
-  ├────────────────────────────┼──────────────────────────────┤
-  │ StateGraph(AgentState)     │ 创建一张使用 AgentState 的图   │
-  ├────────────────────────────┼──────────────────────────────┤
-  │ add_node(...)              │ 把函数注册成图节点             │
-  ├────────────────────────────┼──────────────────────────────┤
-  │ add_edge(...)              │ 指定固定执行顺序               │
-  ├────────────────────────────┼──────────────────────────────┤
-  │ add_conditional_edges(...) │ 根据路由函数选择下一个节点      │
-  ├────────────────────────────┼──────────────────────────────┤
-  │ compile()                  │ 生成可执行的图                 │
-  └────────────────────────────┴──────────────────────────────┘
-
-  StateGraph + TypedDict 定义共享状态
-  - add_node：节点只返回自己改动的字段
-  - add_edge：固定流向
-  - add_conditional_edges：根据路由函数决定分支和循环
-  - compile() + invoke()：编译并跑完一张图
-"""
 #创建图
 builder = StateGraph(AgentState)   
 #创建四个节点
@@ -113,7 +93,7 @@ builder.add_conditional_edges("review",route_after_review,{"answer":"answer","re
 graph = builder.compile()
 
 
-
+#整段打印结果
 def run_langgraph(question,history=None,max_rounds=2):
     initial_state = {
         "question": question,
@@ -125,5 +105,26 @@ def run_langgraph(question,history=None,max_rounds=2):
         "rounds": 0,
         "max_rounds": max_rounds,
     }
-    result = graph.invoke(initial_state)
+    result = graph.invoke(initial_state)   
     return result
+
+
+#逐字打印结果（要改为langchain版本就将接入api的哪儿输出的函数改为这个就好了）
+def run_langgraph_stream(question,history=None,max_rounds=2):
+    initial_state = {
+        "question": question,
+        "history": history or [],
+        "evidence": [],
+        "verdict": {},
+        "answer": "",
+        "full_question": "",
+        "rounds": 0,
+        "max_rounds": max_rounds,
+    }
+    result = graph.stream(initial_state,stream_mode="messages")
+    for chunk in result:
+        message,metadata =chunk   #将chunk这个一个大的元组分为message和metadata这两个
+        if metadata.get("langgraph_node")=="answer":   #只要answer给出的结果
+            text = message.content
+            if text:
+                yield text

@@ -65,8 +65,8 @@ def stream_demo():
         media_type="text/event-stream",
     )
 
-
-from agents.multi_agent_loop import run_multi_agent_stream  #流式输出
+#多agent流式输出
+from agents.multi_agent_loop import run_multi_agent_stream  
 @app.post("/chat/stream")   #流式
 def chat_stream(req:ChatRequest):
     def event_generator():
@@ -87,5 +87,26 @@ def chat_stream(req:ChatRequest):
         history.append({"role": "assistant", "content": answer})
         save_session(req.session_id, history)
         # 第 4 步：发送结束标记
+        yield "data: [DONE]\n\n"
+    return StreamingResponse(event_generator(), media_type="text/event-stream")
+
+#多agent流式输出（langchain——langgraph）
+from agents_langgraph.graph import run_langgraph_stream
+@app.post("/chat/langgraph/stream")
+def chat_langgraph_stream(req: ChatRequest):
+    def event_generator():
+        prefs = extract_preferences(req.message)
+        if prefs:
+            save_preferences("default_user", prefs)
+        history = load_session(req.session_id)
+        history.append({"role": "user", "content": req.message})
+        history = compress_history(history)
+        full_text = []
+        for token in run_langgraph_stream(req.message, history):
+            full_text.append(token)
+            yield f"data: {json.dumps({'text': token}, ensure_ascii=False)}\n\n"
+        answer = "".join(full_text)
+        history.append({"role": "assistant", "content": answer})
+        save_session(req.session_id, history)
         yield "data: [DONE]\n\n"
     return StreamingResponse(event_generator(), media_type="text/event-stream")
