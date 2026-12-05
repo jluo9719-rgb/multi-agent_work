@@ -6,6 +6,7 @@ entity_memory.db
 .env
 test_api_stream.py
 test_stream.py
-docs
-langgraph_test.py
-langchain_test_llm.py
+# 本地 LangChain / LangGraph 学习实验，保留本地，不提交
+/agents_langgraph/langgraph_test.py
+/agents_langgraph/langchain_test_llm.py
+/agents_langgraph/prompt_test.py
