@@ -8,6 +8,9 @@ from rag.knowledge_base import collection, embedder, bm25_index, chunks, reranke
 
 
 def retrieve_one_query(query : str) -> list[str]:
+    """
+    你是公司智能体客服，当用户询问公司内部文档之类的问题的时候调用此函数进行检索
+    """
     query_vector = embedder.encode([query])
     result = collection.query(query_embeddings=query_vector, n_results=5)
     result_docs = result["documents"][0] if result["documents"] else []

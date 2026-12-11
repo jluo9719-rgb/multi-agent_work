@@ -6,6 +6,10 @@ from dotenv import load_dotenv
 load_dotenv()
 
 def search_google(query: str) -> str|None:
+    """
+    通用网络搜索。
+    当需要实时信息（天气、新闻、股票）、百科常识，或内部文档中没有答案时使用。
+    """
     api_key = os.getenv("SERPER_API_KEY")
     if not api_key:
         return None

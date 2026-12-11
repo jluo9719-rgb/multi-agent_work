@@ -93,6 +93,8 @@ def review_with_langchain_cpt(question, evidence):
             ])
     message= review_prompt.invoke({"prompt":prompt,"question":question,"r":r})
     result = structured_llm.invoke(message)  
+    #chain = review_prompt | structured_llm
+    #result = chain.invoke({"prompt":prompt,"question":question,"r":r})  #用链替换两个invoke
     return result.model_dump()
 
 
@@ -138,6 +140,4 @@ def answer_with_langchain_cpt(question,evidence,prefs_text="",history =None) -> 
         
     else:
         messages =answer_prompt.invoke({"system_prompt":system_prompt,"question":question,"text":text,"history":[]})
-    print(type(messages))
-    print(messages)
     return answer_chain(messages).content

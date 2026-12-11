@@ -10,3 +10,4 @@ test_stream.py
 /agents_langgraph/langgraph_test.py
 /agents_langgraph/langchain_test_llm.py
 /agents_langgraph/prompt_test.py
+agents_langgraph/tool_test.py

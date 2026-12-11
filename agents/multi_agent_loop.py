@@ -56,6 +56,7 @@ from config.settings import USER_ID
 from rag.query_processor import rewrite_query
 from tools.search_tool import search_google
 from llm.ollama_client import chat_stream_text_yield
+from tools.tool_selector import select_tools
 
 #审核员
 def review(question, evidence):
@@ -88,16 +89,30 @@ def retrieve(question, hint=None, max_queries=6) -> list[dict]:
             p=i.strip()
             if p:
                 queries.append(p)
-    else:
-        queries =build_search_queries(question)[:max_queries]
-    docs = retrieve_evidence(question,queries)
-    for c in docs:
-        evidence.append({"text":c,"source":""})
-    if hint:
+        queries =build_search_queries(question)[:max_queries] 
+        docs = retrieve_evidence(question,queries)
+        for c in docs:
+          evidence.append({"text": c, "source": ""})
         web_q = f"{question}{' '.join(queries)}"   #拼起来搜一次
         web = search_google(web_q)
         if web:
             evidence.append({"text":web,"source":"web"})
+    else:
+        queries =build_search_queries(question)[:max_queries] 
+        tools = select_tools(question,top_n=1)
+        if not tools:
+            docs = retrieve_evidence(question,queries) 
+            for c in docs:
+                evidence.append({"text":c,"source":""})
+        elif tools[0]["name"] =="retrieve_company_docs":
+           docs = retrieve_evidence(question,queries) 
+           for c in docs:
+            evidence.append({"text":c,"source":""})
+        elif tools[0]["name"] =="search_google":
+            web_q = f"{question}{' '.join(queries)}"   #拼起来搜一次
+            web = search_google(web_q)
+            if web:
+                evidence.append({"text":web,"source":"web"})
     return evidence
         
 
